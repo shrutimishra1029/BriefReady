@@ -204,7 +204,7 @@ def build_pdf(output_path: Path, live_url: str, repo_url: str) -> None:
         [Paragraph("<b>Institution &amp; Year</b>", cell_bold), Paragraph("Thakur Shyamnarayan Engineering College (TSEC), Mumbai · SE Computer Engineering", cell_style)],
         [Paragraph("<b>Working Project Link</b>", cell_bold), Paragraph(xml_escape(live_url), cell_style)],
         [Paragraph("<b>Source-Code Repository</b>", cell_bold), Paragraph(xml_escape(repo_url), cell_style)],
-        [Paragraph("<b>Automated Verification</b>", cell_bold), Paragraph("14 / 14 pytest tests passing (10 messy-request benchmark tests + 4 FastAPI API tests) · 0 unquoted Confirmed items", cell_style)],
+        [Paragraph("<b>Automated Verification</b>", cell_bold), Paragraph("19 / 19 pytest tests passing (10 messy-request benchmark tests + 9 API &amp; security tests) · 0 unquoted Confirmed items", cell_style)],
     ]
     story.append(styled_table(meta_rows, [usable_w * 0.30, usable_w * 0.70], header_row=False))
     story.append(Spacer(1, 7))
@@ -284,7 +284,7 @@ def build_pdf(output_path: Path, live_url: str, repo_url: str) -> None:
         [
             Paragraph("<b>10-Messy-Request Pytest Benchmark</b>", cell_bold),
             Paragraph("<font color='#065F46'><b>Completed</b></font>", cell_style),
-            Paragraph("Automated pytest suite covering 10 messy scenarios (worked example, Hinglish chat, 3-word edge case, video brief, clear brief, buzzwords, relative dates, LLM hallucination rejection, LLM mislabeling override, curly-quote/em-dash fuzzy snap) plus 4 FastAPI tests — 14/14 passing.", cell_style),
+            Paragraph("Automated pytest suite covering 10 messy scenarios (worked example, Hinglish chat, 3-word edge case, video brief, clear brief, buzzwords, relative dates, LLM hallucination rejection, LLM mislabeling override, curly-quote/em-dash fuzzy snap) plus 9 FastAPI API &amp; security tests — 19/19 passing.", cell_style),
         ],
     ]
     story.append(styled_table(feature_rows, [usable_w * 0.27, usable_w * 0.13, usable_w * 0.60]))
@@ -325,9 +325,14 @@ def build_pdf(output_path: Path, live_url: str, repo_url: str) -> None:
             Paragraph("<i>brief_builder.py</i> computes missing slots, domain sub-gaps, readiness badge, editable brief fields (“To be confirmed” blanks), checklist items, and merged &lt;=6 questions — the AI never writes these.", cell_style),
         ],
         [
+            Paragraph("<b>Security Hardening</b>", cell_bold),
+            Paragraph("Stdlib rate limiter + FastAPI/Vercel headers", cell_style),
+            Paragraph("<i>security.py</i> enforces per-IP sliding-window rate limiting (30 req/min on <b>POST /api/review</b>), 64 KB payload caps, strict CORS, CSP &amp; HTTP security headers (<i>vercel.json</i> + <i>main.py</i>), and header-based Gemini API auth (<i>x-goog-api-key</i>).", cell_style),
+        ],
+        [
             Paragraph("<b>Testing &amp; Deployment</b>", cell_bold),
             Paragraph("pytest + TestClient; Vercel + Render", cell_style),
-            Paragraph("<i>backend/tests/test_10_messy_requests.py</i> &amp; <i>test_api.py</i> (14/14 passing). Deployment blueprints ready via <i>render.yaml</i> (backend) and <i>frontend/vercel.json</i> (frontend).", cell_style),
+            Paragraph("<i>backend/tests/test_10_messy_requests.py</i> &amp; <i>test_api.py</i> (19/19 passing). Deployment blueprints ready via <i>render.yaml</i> (backend) and <i>frontend/vercel.json</i> (frontend).", cell_style),
         ],
     ]
     story.append(styled_table(tech_rows, [usable_w * 0.19, usable_w * 0.28, usable_w * 0.53]))
@@ -418,7 +423,7 @@ def build_pdf(output_path: Path, live_url: str, repo_url: str) -> None:
         [
             Paragraph("<b>4. Pytest 10-Request Suite Built in Round 2</b>", cell_bold),
             Paragraph("Planned to execute and fix test failures in Round 3.", cell_style),
-            Paragraph("Built and ran the full 10-messy-request suite + 4 API tests in Round 2. It immediately caught two subtle defects (em-dash boundary tokenization in fuzzy quote matching and over-broad booking payment detection), leaving Round 2 at 14/14 passing.", cell_style),
+            Paragraph("Built and ran the full 10-messy-request suite + 9 API &amp; security tests in Round 2. It immediately caught two subtle defects (em-dash boundary tokenization in fuzzy quote matching and over-broad booking payment detection) and verified rate limiting, CORS, and header auth — leaving Round 2 at 19/19 passing.", cell_style),
         ],
         [
             Paragraph("<b>5. Scope Control on Round 3 Stretch Items</b>", cell_bold),
@@ -506,11 +511,11 @@ def build_pdf(output_path: Path, live_url: str, repo_url: str) -> None:
 
     # --- SECTION 5: AUTOMATED BENCHMARK PROOF ---
     story.append(Spacer(1, 2))
-    story.append(Paragraph("5. Automated Benchmark Proof (10 Messy Requests + 4 API Tests)", h1_style))
+    story.append(Paragraph("5. Automated Benchmark Proof (10 Messy Requests + 9 API &amp; Security Tests)", h1_style))
     story.append(
         Paragraph(
             "Every test in <i>backend/tests/</i> asserts the core Round 1 invariant: <b>zero Confirmed or Unclear "
-            "items without an exact verbatim character span in the original text</b>. Current score: <b>14 / 14 passing</b>.",
+            "items without an exact verbatim character span in the original text</b>. Current score: <b>19 / 19 passing</b>.",
             body_style,
         )
     )
@@ -532,6 +537,7 @@ def build_pdf(output_path: Path, live_url: str, repo_url: str) -> None:
         [Paragraph("9", cell_style), Paragraph("Overconfident LLM Mislabeling", cell_bold), Paragraph("Code overrides LLM when “modern”, “soon”, “affordable”, “a few revisions” are falsely proposed as Confirmed", cell_style), Paragraph("<font color='#065F46'><b>PASS</b></font>", cell_style)],
         [Paragraph("10", cell_style), Paragraph("Curly Quotes, Spaces &amp; Em-Dash Drift", cell_bold), Paragraph("Normalizes curly quotes &amp; whitespace; fuzzy-snaps “delivered by 25th March” -> exact span “delivered by 25 March”", cell_style), Paragraph("<font color='#065F46'><b>PASS</b></font>", cell_style)],
         [Paragraph("11–14", cell_style), Paragraph("FastAPI Integration Suite", cell_bold), Paragraph("Verifies /api/health, /api/samples, /api/review offline payload accuracy, and 400 rejection on blank input", cell_style), Paragraph("<font color='#065F46'><b>PASS</b></font>", cell_style)],
+        [Paragraph("15–19", cell_style), Paragraph("API Security Hardening Suite", cell_bold), Paragraph("Verifies security headers &amp; Cache-Control, strict CORS blocking untrusted origins, 429 rate limiting, 413 payload cap, and Gemini x-goog-api-key header auth", cell_style), Paragraph("<font color='#065F46'><b>PASS</b></font>", cell_style)],
     ]
     story.append(styled_table(bench_rows, [usable_w * 0.08, usable_w * 0.28, usable_w * 0.54, usable_w * 0.10]))
 
@@ -563,7 +569,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--repo-url",
-        default="https://github.com/[your-username]/briefready  (Update after GitHub push)",
+        default="https://github.com/shrutimishra1029/BriefReady",
         help="GitHub source-code repository URL",
     )
     parser.add_argument(

@@ -239,12 +239,31 @@ export default function App() {
   function formatFullResultForCopy() {
     if (!review) return '';
     const activeQuestions = questions.filter((q) => selectedQuestionIds.has(q.id));
+    const confirmedItems = review.items.filter((i) => i.status === 'confirmed');
+    const unclearItems = review.items.filter((i) => i.status === 'unclear');
+    const missingItems = review.items.filter((i) => i.status === 'missing');
+
     const lines = [
       'BRIEFREADY — VERIFIED DRAFT PROJECT BRIEF',
       `Readiness: ${review.readiness.badge} (${review.readiness.confirmed_count} confirmed, ${review.readiness.unclear_count} unclear, ${review.readiness.missing_count} missing)`,
       '',
       'ORIGINAL CLIENT MESSAGE:',
       `"${review.original_text}"`,
+      '',
+      'CONFIRMED REQUIREMENTS (with verified quotes):',
+      ...(confirmedItems.length > 0
+        ? confirmedItems.map((i) => `- ${i.summary}${i.quote ? ` — quote: "${i.quote}"` : ''}`)
+        : ['- None confirmed yet']),
+      '',
+      'UNCLEAR WORDING (needs client clarification):',
+      ...(unclearItems.length > 0
+        ? unclearItems.map((i) => `- ${i.summary}${i.quote ? ` — quote: "${i.quote}"` : ''}`)
+        : ['- None']),
+      '',
+      'DECISIONS STILL MISSING:',
+      ...(missingItems.length > 0
+        ? missingItems.map((i) => `- ${i.summary}`)
+        : ['- None']),
       '',
       'DRAFT BRIEF (Confirmed items only; gaps marked "To be confirmed"):',
       ...briefFields.map((f) => `- ${f.label}: ${f.value || 'To be confirmed'}`),
