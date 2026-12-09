@@ -202,8 +202,8 @@ def build_pdf(output_path: Path, live_url: str, repo_url: str) -> None:
         [Paragraph("<b>Team Name</b>", cell_bold), Paragraph("StackUp", cell_style)],
         [Paragraph("<b>Team Size &amp; Leader</b>", cell_bold), Paragraph("1 (Solo Participant) — Shruti Mishra (shruti.celledge@gmail.com)", cell_style)],
         [Paragraph("<b>Institution &amp; Year</b>", cell_bold), Paragraph("Thakur Shyamnarayan Engineering College (TSEC), Mumbai · SE Computer Engineering", cell_style)],
-        [Paragraph("<b>Working Project Link</b>", cell_bold), Paragraph(xml_escape(live_url), cell_style)],
-        [Paragraph("<b>Source-Code Repository</b>", cell_bold), Paragraph(xml_escape(repo_url), cell_style)],
+        [Paragraph("<b>Working Project Link</b>", cell_bold), Paragraph(f'<link href="{xml_escape(live_url)}" color="#2541B2"><u>{xml_escape(live_url)}</u></link>', cell_style)],
+        [Paragraph("<b>Source-Code Repository</b>", cell_bold), Paragraph(f'<link href="{xml_escape(repo_url)}" color="#2541B2"><u>{xml_escape(repo_url)}</u></link>', cell_style)],
         [Paragraph("<b>Automated Verification</b>", cell_bold), Paragraph("19 / 19 pytest tests passing (10 messy-request benchmark tests + 9 API &amp; security tests) · 0 unquoted Confirmed items", cell_style)],
     ]
     story.append(styled_table(meta_rows, [usable_w * 0.30, usable_w * 0.70], header_row=False))
@@ -564,7 +564,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Generate BriefReady Round 2 Submission PDF.")
     parser.add_argument(
         "--live-url",
-        default="https://[your-vercel-app].vercel.app  (Update after Vercel + Render deploy)",
+        default="https://brief-ready-gules.vercel.app",
         help="Live working project URL",
     )
     parser.add_argument(

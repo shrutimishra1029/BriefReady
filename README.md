@@ -4,6 +4,9 @@
 
 Built by **Team StackUp** (Shruti Mishra — Solo Participant, TSEC Mumbai).
 
+- **Live Demo:** https://brief-ready-gules.vercel.app
+- **Backend API Health:** https://briefready-api-9i8e.onrender.com/api/health
+
 ## What BriefReady Does
 
 Freelancers receive messy project requests over WhatsApp, Instagram, and email. BriefReady sits between receiving that message and replying to the client:
