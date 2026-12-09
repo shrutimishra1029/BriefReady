@@ -52,6 +52,7 @@
 html {
   font-size: 16px;
   scroll-behavior: smooth;
+  scroll-padding-top: 5.2rem;
 }
 
 body {
@@ -60,7 +61,14 @@ body {
   color: var(--ink-primary);
   background: var(--bg-canvas);
   line-height: 1.55;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 :where(a, button, input, textarea, [tabindex]):focus-visible {
@@ -298,6 +306,8 @@ body {
 
 .message-textarea {
   inline-size: 100%;
+  block-size: auto;
+  field-sizing: content;
   font: inherit;
   font-size: max(1rem, 0.95rem);
   line-height: 1.55;
@@ -307,7 +317,8 @@ body {
   background: #fcfcfa;
   color: var(--ink-primary);
   resize: vertical;
-  min-block-size: 86px;
+  min-block-size: 4.5lh;
+  max-block-size: 14lh;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -836,18 +847,53 @@ body {
   overflow: hidden;
 }
 
+@property --tab-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --tab-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes reveal-tab-fade-start {
+  to {
+    --tab-fade-start: var(--tab-fade-size);
+  }
+}
+
+@keyframes hide-tab-fade-end {
+  from {
+    --tab-fade-end: var(--tab-fade-size);
+  }
+}
+
 .workspace-tablist {
   display: flex;
   overflow-x: auto;
+  scroll-snap-type: inline proximity;
   border-block-end: 1px solid var(--border-subtle);
   background: #faf9f5;
   padding-inline: 0.5rem;
   gap: 0.25rem;
+  --tab-fade-size: 2rem;
+  scroll-padding-inline: var(--tab-fade-size);
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to right, black, transparent) 0 0 / var(--tab-fade-start) 100% no-repeat no-clip,
+    linear-gradient(to right, transparent, black) 100% 0 / var(--tab-fade-end) 100% no-repeat no-clip;
+  animation: reveal-tab-fade-start linear both, hide-tab-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  animation-range: 0 var(--tab-fade-size), calc(100% - var(--tab-fade-size)) 100%;
 }
 
 .workspace-tab {
   position: relative;
   flex: none;
+  scroll-snap-align: start;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -860,6 +906,10 @@ body {
   color: var(--ink-secondary);
   cursor: pointer;
   white-space: nowrap;
+}
+
+.tab-label-short {
+  display: none;
 }
 
 .workspace-tab:hover {
@@ -945,14 +995,76 @@ body {
 }
 
 .tab-scroll-area {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 1.1rem;
-  max-block-size: 540px;
+  max-block-size: min(560px, 62dvb);
   overflow-y: auto;
   padding-inline-end: 0.25rem;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
+  container-type: scroll-state;
+}
+
+.tab-scroll-area::before,
+.tab-scroll-area::after {
+  content: '';
+  display: block;
+  position: sticky;
+  flex: none;
+  block-size: 1rem;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.tab-scroll-area::before {
+  inset-block-start: 0;
+  margin-block-end: calc(-1rem - 1.1rem);
+  background: radial-gradient(farthest-side at 50% 0, rgb(24 24 27 / 0.14), transparent);
+}
+
+.tab-scroll-area::after {
+  inset-block-end: 0;
+  margin-block-start: calc(-1rem - 1.1rem);
+  background: radial-gradient(farthest-side at 50% 100%, rgb(24 24 27 / 0.16), transparent);
+}
+
+@container scroll-state(scrollable: block-start) {
+  .tab-scroll-area::before {
+    opacity: 1;
+  }
+}
+
+@container scroll-state(scrollable: block-end) {
+  .tab-scroll-area::after {
+    opacity: 1;
+  }
+}
+
+@keyframes show-scroll-shadow {
+  to {
+    opacity: 1;
+  }
+}
+
+@supports not (container-type: scroll-state) {
+  .tab-scroll-area::before,
+  .tab-scroll-area::after {
+    animation: show-scroll-shadow linear both;
+    animation-timeline: scroll();
+  }
+
+  .tab-scroll-area::before {
+    animation-range: 0 2rem;
+  }
+
+  .tab-scroll-area::after {
+    animation-direction: reverse;
+    animation-range: calc(100% - 2rem) 100%;
+  }
 }
 
 /* Filter Pills & View Switcher */
@@ -1299,6 +1411,8 @@ body {
 
 .brief-input {
   inline-size: 100%;
+  block-size: auto;
+  field-sizing: content;
   font: inherit;
   font-size: max(1rem, 0.9rem);
   padding: 0.52rem 0.75rem;
@@ -1308,6 +1422,7 @@ body {
   color: var(--ink-primary);
   resize: vertical;
   min-block-size: 40px;
+  max-block-size: 10lh;
 }
 
 .brief-input.is-tbc {
@@ -1492,6 +1607,8 @@ body {
 
 .question-textarea {
   inline-size: 100%;
+  block-size: auto;
+  field-sizing: content;
   font: inherit;
   font-size: max(1rem, 0.89rem);
   line-height: 1.45;
@@ -1501,6 +1618,8 @@ body {
   background: transparent;
   color: var(--ink-primary);
   resize: vertical;
+  min-block-size: 2.5lh;
+  max-block-size: 12lh;
 }
 
 .question-textarea:hover,
@@ -1594,22 +1713,95 @@ body {
 
   .tab-scroll-area {
     max-block-size: none;
+    overflow-y: visible;
+    container-type: normal;
+  }
+
+  .tab-scroll-area::before,
+  .tab-scroll-area::after {
+    display: none;
   }
 }
 
 @media (max-width: 640px) {
+  html {
+    scroll-padding-top: 1rem;
+  }
+
+  .site-header {
+    position: static;
+  }
+
   .main-container {
     padding: 0.9rem;
   }
 
   .header-inner {
-    padding: 0.7rem 0.9rem;
+    padding: 0.65rem 0.9rem;
+    gap: 0.5rem;
   }
 
   .input-panel,
   .original-pane,
   .tab-card {
     padding: 1rem;
+  }
+
+  .readiness-banner {
+    padding: 0.85rem 1rem;
+  }
+
+  .workspace-tablist {
+    padding-inline: 0.25rem;
+    gap: 0.1rem;
+  }
+
+  .workspace-tab {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 0.72rem 0.4rem;
+    font-size: 0.82rem;
+    gap: 0.3rem;
+  }
+
+  .tab-label-long {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .tab-label-short {
+    display: inline;
+  }
+
+  .tab-step-num {
+    inline-size: 18px;
+    block-size: 18px;
+    font-size: 0.68rem;
+  }
+
+  .keyboard-only-hint {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .keyboard-only-hint {
+    display: none;
+  }
+
+  .workspace-tab,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-copy,
+  .sample-chip,
+  .filter-pill,
+  .icon-remove-btn {
+    min-block-size: 44px;
   }
 }
 

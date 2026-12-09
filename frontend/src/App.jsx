@@ -372,7 +372,11 @@ export default function App() {
 
             <div className="input-actions">
               <span className="shortcut-hint">
-                {wordCount} word{wordCount !== 1 ? 's' : ''} · Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> · Private &amp; stateless
+                {wordCount} word{wordCount !== 1 ? 's' : ''}
+                <span className="keyboard-only-hint">
+                  {' '}· Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>
+                </span>
+                {' '}· Private &amp; stateless
               </span>
               <div className="action-btn-group">
                 {message.trim().length > 0 && (
@@ -550,11 +554,15 @@ export default function App() {
                     className="workspace-tab"
                     aria-selected={activeTab === 'audit'}
                     tabIndex={activeTab === 'audit' ? 0 : -1}
-                    onClick={() => setActiveTab('audit')}
+                    onClick={() => {
+                      setActiveTab('audit');
+                      tabRefs.current.audit?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    }}
                     onKeyDown={(e) => handleTabKeyDown(e, 0)}
                   >
                     <span className="tab-step-num" aria-hidden="true">1</span>
-                    <span>Audit &amp; Gaps</span>
+                    <span className="tab-label-long">Audit &amp; Gaps</span>
+                    <span className="tab-label-short" aria-hidden="true">Audit</span>
                     <span className="tab-count-badge">
                       {review.readiness.confirmed_count +
                         review.readiness.unclear_count +
@@ -570,11 +578,15 @@ export default function App() {
                     className="workspace-tab"
                     aria-selected={activeTab === 'brief'}
                     tabIndex={activeTab === 'brief' ? 0 : -1}
-                    onClick={() => setActiveTab('brief')}
+                    onClick={() => {
+                      setActiveTab('brief');
+                      tabRefs.current.brief?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    }}
                     onKeyDown={(e) => handleTabKeyDown(e, 1)}
                   >
                     <span className="tab-step-num" aria-hidden="true">2</span>
-                    <span>Draft Brief &amp; Checklist</span>
+                    <span className="tab-label-long">Draft Brief &amp; Checklist</span>
+                    <span className="tab-label-short" aria-hidden="true">Brief</span>
                     <span className="tab-count-badge">{checklist.length}</span>
                   </button>
 
@@ -586,11 +598,15 @@ export default function App() {
                     className="workspace-tab"
                     aria-selected={activeTab === 'questions'}
                     tabIndex={activeTab === 'questions' ? 0 : -1}
-                    onClick={() => setActiveTab('questions')}
+                    onClick={() => {
+                      setActiveTab('questions');
+                      tabRefs.current.questions?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    }}
                     onKeyDown={(e) => handleTabKeyDown(e, 2)}
                   >
                     <span className="tab-step-num" aria-hidden="true">3</span>
-                    <span>Client Questions</span>
+                    <span className="tab-label-long">Client Questions</span>
+                    <span className="tab-label-short" aria-hidden="true">Questions</span>
                     <span
                       className={`tab-count-badge ${
                         questions.length > 0 ? 'tab-count-badge--alert' : ''

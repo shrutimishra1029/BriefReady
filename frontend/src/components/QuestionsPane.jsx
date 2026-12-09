@@ -90,7 +90,7 @@ export default function QuestionsPane({
                         />
                         <div className="question-card-body">
                           <textarea
-                            rows={2}
+                            rows={3}
                             className="question-textarea"
                             value={q.question}
                             aria-label="Edit blocker question"
@@ -123,7 +123,7 @@ export default function QuestionsPane({
                         />
                         <div className="question-card-body">
                           <textarea
-                            rows={2}
+                            rows={3}
                             className="question-textarea"
                             value={q.question}
                             aria-label="Edit kickoff question"
