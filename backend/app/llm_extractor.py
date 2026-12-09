@@ -1,0 +1,169 @@
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass
+from typing import Optional
+
+import httpx
+from pydantic import ValidationError
+
+from .models import RawProposedItem
+
+SYSTEM_PROMPT = """You are a strict requirements extractor for BriefReady, a tool that audits vague freelance client messages.
+Your job is ONLY to extract atomic claims that are explicitly present in the client's message and map each to one of 7 fixed slots.
+You MUST NEVER invent missing details, guess page counts, write the brief, or rewrite quotes.
+
+The 7 allowed slot values (use exact strings):
+1. "project_goal" — clear output / project type (e.g. "website for my cake shop", "30-second promo video") or vague goal ("something digital")
+2. "deliverables_scope" — concrete count or list (e.g. "5-page", "3 logo concepts", "4 screens") or vague scope ("a full package")
+3. "features_specs" — specific functions/formats ("online ordering", "contact form", "SVG + PNG", "1080p") OR subjective style/UX words ("modern", "simple", "clean", "user-friendly")
+4. "dates_deadlines" — concrete date/duration ("by 20 January", "in 2 weeks", "next Friday") OR vague timing ("quickly", "ASAP", "jaldi")
+5. "responsibilities" — who provides text, images, logo, brand assets, or hosting ("I will send my logo")
+6. "constraints_budget" — budget figure, platform, brand rule, or vague budget ("₹25,000", "Shopify", "affordable", "sasta")
+7. "definition_of_done" — acceptance criteria, number of revisions, handover format ("2 rounds of revisions", "final files in Figma")
+
+CRITICAL RULES:
+- Return ONLY valid JSON matching: {"items": [{"slot": "...", "status": "confirmed"|"unclear", "summary": "...", "quote": "..."}]}
+- ONE short atomic quote per claim! For example, from "a modern 5-page website for my cake shop", emit SEPARATE items:
+  * project_goal / confirmed / quote: "website for my cake shop"
+  * deliverables_scope / confirmed / quote: "5-page"
+  * features_specs / unclear / quote: "modern"
+- Every "quote" MUST be copied verbatim character-for-character from the client's message.
+- Do NOT emit "missing" items — backend code detects missing slots automatically.
+- Understand informal WhatsApp chat and mixed Hindi-English (Hinglish) naturally (e.g. "jaldi", "sasta", "dekh lenge", "bhej dunga").
+"""
+
+
+@dataclass(frozen=True)
+class ExtractionResult:
+    proposals: list[RawProposedItem]
+    provider: Optional[str]
+    error: Optional[str] = None
+
+
+def _parse_llm_json(raw_text: str) -> list[RawProposedItem]:
+    """Extract JSON payload safely even if wrapped in markdown fences."""
+    cleaned = raw_text.strip()
+    fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", cleaned, re.IGNORECASE)
+    if fence_match:
+        cleaned = fence_match.group(1).strip()
+
+    data = json.loads(cleaned)
+    raw_items = data.get("items", []) if isinstance(data, dict) else data
+    if not isinstance(raw_items, list):
+        return []
+
+    parsed: list[RawProposedItem] = []
+    for entry in raw_items:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            parsed.append(RawProposedItem.model_validate(entry))
+        except ValidationError:
+            # Strict Pydantic validation drops malformed slots/statuses
+            continue
+    return parsed
+
+
+def _detect_provider() -> Optional[tuple[str, str, str]]:
+    """Return `(provider_name, api_key, model)` if an LLM key is configured on the backend."""
+    preferred = os.getenv("LLM_PROVIDER", "auto").strip().lower()
+
+    candidates: list[tuple[str, str, str]] = [
+        ("gemini", os.getenv("GEMINI_API_KEY", "").strip(), os.getenv("GEMINI_MODEL", "gemini-2.0-flash").strip()),
+        ("openai", os.getenv("OPENAI_API_KEY", "").strip(), os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()),
+        ("groq", os.getenv("GROQ_API_KEY", "").strip(), os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()),
+        ("openrouter", os.getenv("OPENROUTER_API_KEY", "").strip(), os.getenv("OPENROUTER_MODEL", "google/gemini-2.0-flash-001").strip()),
+    ]
+
+    if preferred != "auto":
+        for name, key, model in candidates:
+            if name == preferred and key:
+                return (name, key, model)
+        return None
+
+    for name, key, model in candidates:
+        if key:
+            return (name, key, model)
+    return None
+
+
+def get_configured_provider_name() -> Optional[str]:
+    detected = _detect_provider()
+    return f"{detected[0]}:{detected[2]}" if detected else None
+
+
+async def _call_gemini(api_key: str, model: str, message: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", model):
+        raise ValueError("Invalid Gemini model identifier")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    headers = {
+        "x-goog-api-key": api_key,
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": [{"role": "user", "parts": [{"text": f"Client message:\n{message}"}]}],
+        "generationConfig": {
+            "temperature": 0.1,
+            "responseMimeType": "application/json",
+        },
+    }
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        resp = await client.post(url, headers=headers, json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+        return data["candidates"][0]["content"]["parts"][0]["text"]
+
+
+async def _call_openai_compatible(base_url: str, api_key: str, model: str, message: str) -> str:
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": model,
+        "temperature": 0.1,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": f"Client message:\n{message}"},
+        ],
+    }
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        resp = await client.post(f"{base_url}/chat/completions", headers=headers, json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+        return data["choices"][0]["message"]["content"]
+
+
+async def extract_with_llm(message: str) -> ExtractionResult:
+    """Call the configured backend LLM provider (API key stays strictly server-side)."""
+    detected = _detect_provider()
+    if not detected:
+        return ExtractionResult(proposals=[], provider=None, error="No LLM API key configured.")
+
+    provider, api_key, model = detected
+    label = f"{provider} ({model})"
+    try:
+        if provider == "gemini":
+            raw = await _call_gemini(api_key, model, message)
+        elif provider == "openai":
+            raw = await _call_openai_compatible("https://api.openai.com/v1", api_key, model, message)
+        elif provider == "groq":
+            raw = await _call_openai_compatible("https://api.groq.com/openai/v1", api_key, model, message)
+        elif provider == "openrouter":
+            raw = await _call_openai_compatible("https://openrouter.ai/api/v1", api_key, model, message)
+        else:
+            return ExtractionResult(proposals=[], provider=None, error=f"Unsupported provider: {provider}")
+
+        proposals = _parse_llm_json(raw)
+        return ExtractionResult(proposals=proposals, provider=label, error=None)
+    except Exception as exc:  # pragma: no cover - network failure fallback
+        return ExtractionResult(
+            proposals=[],
+            provider=label,
+            error=f"AI service unavailable ({type(exc).__name__}); switched to Limited Offline Mode.",
+        )
