@@ -25,3 +25,6 @@ frontend/.env.local
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Personal / local-only docs
+docs/*ticket*.pdf

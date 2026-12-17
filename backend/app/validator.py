@@ -1,14 +1,19 @@
 from __future__ import annotations
 
+from typing import Optional
+
 from .models import (
     ItemStatus,
     RawProposedItem,
     RejectedProposal,
     RuleAudit,
     SlotId,
+    SourceOrigin,
+    ThreadMessage,
     ValidatedItem,
 )
 from .quote_matcher import match_quote_in_text
+from .thread_parser import locate_message_for_span
 from .vague_words import find_vague_terms
 from .value_checker import check_value_rule
 
@@ -16,6 +21,7 @@ from .value_checker import check_value_rule
 def validate_proposed_items(
     original_text: str,
     proposals: list[RawProposedItem],
+    messages: Optional[list[ThreadMessage]] = None,
 ) -> tuple[list[ValidatedItem], RuleAudit]:
     """
     Applies the deterministic code validation rules to every AI- or heuristic-proposed item:
@@ -95,6 +101,16 @@ def validate_proposed_items(
         elif status == ItemStatus.CONFIRMED and value_check.parsed_value:
             rule_notes.append(f"Value rule passed ({value_check.parsed_value}).")
 
+        msg_id: Optional[str] = None
+        msg_label: Optional[str] = None
+        source: SourceOrigin = "initial_message"
+        if messages:
+            owner = locate_message_for_span(messages, match.start, match.end)
+            if owner:
+                msg_id = owner.id
+                msg_label = owner.display_label
+                source = owner.source
+
         validated.append(
             ValidatedItem(
                 id=f"item-{idx}",
@@ -108,6 +124,9 @@ def validate_proposed_items(
                 rule_notes=rule_notes,
                 vague_terms_found=vague_terms,
                 parsed_value=parsed_value,
+                source=source,
+                message_id=msg_id,
+                message_label=msg_label,
             )
         )
 

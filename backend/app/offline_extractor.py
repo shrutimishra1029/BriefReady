@@ -1,25 +1,27 @@
 from __future__ import annotations
 
 import re
+from typing import Optional
 
-from .models import RawProposedItem, SlotId
+from .models import RawProposedItem, SlotId, ThreadMessage
 from .vague_words import find_vague_spans
 
 # ---------------------------------------------------------------------------
 # Deterministic Limited Offline Mode extractor
-# Honestly extracts high-precision spans (dates, durations, counts, budgets,
-# explicit features, project outputs, responsibilities, revisions, and vague
-# words) so BriefReady remains genuinely useful when no AI key is configured.
-# Every proposed item still passes through the exact same 4 code rules.
+# Extracts high-precision atomic spans (dates, durations, counts, budgets,
+# explicit features, project outputs, responsibilities, revisions, profile-
+# specific specs, and English + Hinglish vague words) so BriefReady remains
+# genuinely useful with zero API keys. Every proposed item passes through all
+# 4 deterministic code verification rules.
 # ---------------------------------------------------------------------------
 
 _PROJECT_GOAL_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (
         re.compile(
-            r"\b(?:(?:landing|portfolio|e-?commerce|business|company|personal|bakery|cake shop|clinic|restaurant)\s+)?"
+            r"\b(?:(?:landing|portfolio|e-?commerce|business|company|personal|bakery|cake shop|clinic|restaurant|saas|website)\s+)?"
             r"(?:website|web\s*app|web\s*site|site|landing\s+page|mobile\s+app|android\s+app|ios\s+app|"
-            r"app|logo|brand\s+identity|branding|promo\s+video|explainer\s+video|reel|reels|video\s+edit(?:ing)?|"
-            r"pitch\s+deck|brochure|poster|flyer|blog\s+posts?|copywriting|product\s+descriptions?|dashboard|store)"
+            r"app|logo|brand\s+identity|brand\s+kit|branding|promo\s+video|explainer\s+video|reel|reels|video\s+edit(?:ing)?|"
+            r"pitch\s+deck|brochure|poster|flyer|blog\s+posts?|website\s+copy|ad\s+copy|email\s+sequence|copywriting|product\s+descriptions?|dashboard|store)"
             r"(?:\s+for\s+(?:my|our|a|an|the)?\s*[a-z0-9&'\-]+(?:\s+[a-z0-9&'\-]+){0,3})?",
             re.IGNORECASE,
         ),
@@ -35,8 +37,13 @@ _VAGUE_GOAL_PATTERNS: list[re.Pattern[str]] = [
 _SCOPE_PATTERNS: list[re.Pattern[str]] = [
     re.compile(
         r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|single)\s*[-]?\s*"
-        r"(?:page|pages|screen|screens|logo\s+concepts?|concepts?|options?|videos?|reels?|posts?|articles?|"
-        r"slides?|banners?|emails?|products?|sections?|deliverables?|designs?|templates?|seconds?|sec|mins?|minutes?)\b",
+        r"(?:(?:promo|instagram|blog|seo|landing|explainer|product|logo|short|social)\s+)?"
+        r"(?:page|pages|pager|screen|screens|concepts?|options?|videos?|reels?|posts?|articles?|"
+        r"slides?|banners?|emails?|products?|descriptions?|sections?|deliverables?|designs?|templates?|seconds?|sec|mins?|minutes?)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b\d[\d,]*\s*[-]?\s*(?:words?|word\s+articles?|word\s+posts?)\b",
         re.IGNORECASE,
     ),
     re.compile(r"\b(?:a\s+)?(?:full|complete)\s+package\b", re.IGNORECASE),
@@ -53,10 +60,19 @@ _FEATURE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bcontact\s+form\b", re.IGNORECASE), "Contact form"),
     (re.compile(r"\bbooking\s+(?:form|system|calendar)\b", re.IGNORECASE), "Booking system"),
     (re.compile(r"\bwhatsapp\s+(?:button|chat|integration|order(?:ing)?)\b", re.IGNORECASE), "WhatsApp chat/ordering"),
-    (re.compile(r"\b(?:payment\s+gateway|upi|razorpay|stripe|cash\s+on\s+delivery|cod|card\s+payments?)\b", re.IGNORECASE), "Payment integration"),
-    (re.compile(r"\b(?:user\s+login|authentication|sign\s*up|admin\s+panel|dashboard)\b", re.IGNORECASE), "Auth / admin capability"),
-    (re.compile(r"\b(?:blog|newsletter|seo|analytics|dark\s+mode|search\s+bar|filter(?:s|ing)?|cart|checkout)\b", re.IGNORECASE), "Functional feature"),
-    (re.compile(r"\b(?:1080p(?:\s+vertical)?|4k|vertical\s+9:16|9:16|16:9|svg\s*\+\s*png|svg|png|mp4|pdf|figma\s+file|source\s+files?|subtitles|captions|voiceover|background\s+music)\b", re.IGNORECASE), "Format / technical spec"),
+    (re.compile(r"\b(?:payment\s+gateway|upi(?:\s+and\s+card)?|razorpay|stripe|cash\s+on\s+delivery|cod|card\s+payments?|paypal)\b", re.IGNORECASE), "Payment integration"),
+    (re.compile(r"\b(?:user\s+login|authentication|sign\s*up|admin\s+panel|admin\s+dashboard|dashboard|member\s+portal)\b", re.IGNORECASE), "Auth / admin capability"),
+    (re.compile(r"\b(?:online\s+checkout|checkout|shopping\s+cart|e-?commerce|blog|newsletter|seo\s+keywords?|seo|analytics|dark\s+mode|search\s+bar|filter(?:s|ing)?|cart|cms)\b", re.IGNORECASE), "Functional feature"),
+    (
+        re.compile(
+            r"\b(?:1080p(?:\s+vertical)?|4k(?:\s+horizontal)?|vertical\s+9:16|9:16(?:\s+vertical)?|16:9(?:\s+landscape)?|"
+            r"svg\s*\+\s*png|svg|png|eps|ai\s+files?|vector\s+files?|mp4|pdf|figma\s+file|source\s+files?|editable\s+files?|"
+            r"subtitles|captions|voiceover|background\s+music|licensed\s+music|"
+            r"b2b\s+founders?|target\s+audience|formal\s+tone|casual\s+tone|conversational\s+tone|google\s+docs?)\b",
+            re.IGNORECASE,
+        ),
+        "Format / technical spec",
+    ),
 ]
 
 _DATE_PATTERNS: list[re.Pattern[str]] = [
@@ -81,13 +97,13 @@ _DATE_PATTERNS: list[re.Pattern[str]] = [
 
 _RESPONSIBILITY_PATTERNS: list[re.Pattern[str]] = [
     re.compile(
-        r"\b(?:i|we|client|my\s+team)\s+(?:will|can|'ll)\s+(?:send|share|provide|supply|give|handle|write|upload|arrange)"
-        r"\s+[^.!?\n,;]{2,60}",
+        r"\b(?:i|we|client|my\s+team)\s+(?:will|can|'ll)\s+(?:send|share|provide|supply|give|handle|write|upload|arrange|manage)"
+        r"\s+[^.!?\n,;]{2,70}",
         re.IGNORECASE,
     ),
     re.compile(
-        r"\b(?:you|agency|freelancer|developer|designer)\s+(?:will|should|need\s+to|can)\s+"
-        r"(?:write|source|provide|handle|manage|set\s*up|buy)\s+[^.!?\n,;]{2,60}",
+        r"\b(?:you|agency|freelancer|developer|designer)\s+(?:will|should|need\s+to|can|please)?\s*"
+        r"(?:write|source|find|provide|handle|manage|set\s*up|buy)\s+[^.!?\n,;]{2,70}",
         re.IGNORECASE,
     ),
     re.compile(
@@ -135,7 +151,8 @@ _DOD_PATTERNS: list[re.Pattern[str]] = [
     ),
     re.compile(
         r"\b(?:final\s+(?:sign-?off|approval|handover|delivery|files?)|"
-        r"approved\s+by\s+\w+|handover\s+(?:in|via|as)\s+[^.!?\n,;]{2,40}|"
+        r"approved\s+by\s+\w+(?:\s+\w+)?|handover\s+(?:in|via|as)\s+[^.!?\n,;]{2,40}|"
+        r"commercial\s+(?:usage\s+)?rights|full\s+(?:copyright|ip)\s+transfer|"
         r"live\s+on\s+our\s+domain|deployed\s+to\s+\w+)\b",
         re.IGNORECASE,
     ),
@@ -144,22 +161,31 @@ _DOD_PATTERNS: list[re.Pattern[str]] = [
 _TIMELINE_VAGUE = {
     "asap", "a.s.a.p", "quickly", "quick", "fast", "soon", "soonish",
     "urgent", "urgently", "immediately", "right away", "at the earliest",
-    "earliest", "rush", "sometime", "whenever", "in a bit",
+    "earliest", "rush", "sometime", "whenever", "in a bit", "no rush", "shortly",
+    "in a couple days", "soon enough",
     "as soon as possible", "jaldi", "jaldi se", "jald", "fatafat",
-    "turant", "abhi", "baad mein", "baad me",
+    "turant", "abhi", "baad mein", "baad me", "baadmein", "aaram se",
+    "aram se", "kal parso", "kuch dino mein", "kuch dino me",
 }
 _BUDGET_VAGUE = {
     "affordable", "cheap", "budget-friendly", "budget friendly",
-    "reasonable", "nominal", "sasta", "saste mein", "saste me",
-    "kam budget", "negotiable", "flexible",
+    "pocket-friendly", "pocket friendly", "reasonable", "nominal",
+    "decent price", "as per market", "market rate",
+    "sasta", "saste mein", "saste me", "kam budget", "kam price",
+    "zyada mehenga nahi", "jyada mehenga nahi", "theek rate",
+    "adjust kar lenge", "manage kar lenge", "negotiable", "flexible",
 }
 _SCOPE_VAGUE = {
     "full package", "complete package", "a few", "few", "some",
     "everything", "sab kuch", "etc", "and all", "and stuff",
-    "wagerah", "wagera", "vagerah",
+    "wagerah", "wagera", "vagerah", "aur bhi", "chota mota", "chhota mota",
+    "thoda bahut",
 }
 _GOAL_VAGUE = {
     "something digital", "something nice", "something good", "kuch", "kuch bhi",
+}
+_DOD_VAGUE = {
+    "unlimited",
 }
 
 
@@ -173,6 +199,8 @@ def _classify_vague_slot(term: str) -> tuple[SlotId, str]:
         return SlotId.DELIVERABLES_SCOPE, f"Vague scope wording: {term}"
     if t in _GOAL_VAGUE:
         return SlotId.PROJECT_GOAL, f"Vague project goal: {term}"
+    if t in _DOD_VAGUE:
+        return SlotId.DEFINITION_OF_DONE, f"Unbounded revision/scope term: {term}"
     return SlotId.FEATURES_SPECS, f"Subjective style/quality term: {term}"
 
 
@@ -180,11 +208,24 @@ def _clean_summary_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip(" .,;:")
 
 
-def extract_offline_proposals(text: str) -> list[RawProposedItem]:
+def extract_offline_proposals(
+    text: str,
+    messages: Optional[list[ThreadMessage]] = None,
+) -> list[RawProposedItem]:
     """
     Heuristic, zero-AI extractor used in Limited Offline Mode (or as fallback).
-    Produces atomic quote-per-claim proposals that still go through the 4 code rules.
+    When `messages` contains multiple thread messages, extracts per message so
+    later-message updates and contradictions are always surfaced cleanly.
     """
+    if messages and len(messages) > 1:
+        combined: list[RawProposedItem] = []
+        for msg in messages:
+            combined.extend(_extract_single_text(msg.text))
+        return combined
+    return _extract_single_text(text)
+
+
+def _extract_single_text(text: str) -> list[RawProposedItem]:
     proposals: list[RawProposedItem] = []
     claimed_spans: list[tuple[int, int, SlotId]] = []
 
@@ -210,8 +251,13 @@ def extract_offline_proposals(text: str) -> list[RawProposedItem]:
     for pattern, prefix in _PROJECT_GOAL_PATTERNS:
         for m in pattern.finditer(text):
             quote = _clean_summary_text(m.group(0))
-            # Avoid capturing trailing prepositional clauses like "with online ordering"
-            quote = re.split(r"\b(?:with|that|which|and\s+want|by\s+\d)\b", quote, maxsplit=1, flags=re.IGNORECASE)[0].strip(" .,;:")
+            quote = re.split(
+                r"\b(?:with|that|which|and\s+want|by|before|until|within|in\s+\d)\b",
+                quote,
+                maxsplit=1,
+                flags=re.IGNORECASE,
+            )[0].strip(" .,;:")
+            quote = re.sub(r"\s+\b(?:by|in|on|at|for|to|of|with)$", "", quote, flags=re.IGNORECASE).strip(" .,;:")
             if quote:
                 add_if_new(
                     SlotId.PROJECT_GOAL,
@@ -221,7 +267,7 @@ def extract_offline_proposals(text: str) -> list[RawProposedItem]:
                     m.start(),
                     m.start() + len(quote),
                 )
-                break  # primary project goal
+                break
 
     # 1b. Vague project goal
     if not any(p.slot == SlotId.PROJECT_GOAL for p in proposals):
@@ -242,7 +288,6 @@ def extract_offline_proposals(text: str) -> list[RawProposedItem]:
     for pat in _SCOPE_PATTERNS:
         for m in pat.finditer(text):
             quote = _clean_summary_text(m.group(0))
-            # Skip durations like "2 weeks" or "3 days" (those belong to dates_deadlines)
             if re.search(r"\b(?:day|days|week|weeks|month|months|hour|hours)\b", quote, re.IGNORECASE):
                 continue
             add_if_new(
@@ -271,7 +316,6 @@ def extract_offline_proposals(text: str) -> list[RawProposedItem]:
     for pat in _DATE_PATTERNS:
         for m in pat.finditer(text):
             quote = _clean_summary_text(m.group(0))
-            # Skip video durations like "30-second" (already captured in scope)
             if re.search(r"\b(?:second|seconds|sec|min|mins|minute|minutes)\b", quote, re.IGNORECASE):
                 continue
             add_if_new(
@@ -337,7 +381,6 @@ def extract_offline_proposals(text: str) -> list[RawProposedItem]:
     # 8. Vague words across the entire message (English + Hinglish)
     for term, start, end, orig_substr in find_vague_spans(text):
         slot, summary = _classify_vague_slot(term)
-        # Skip if this exact span is already part of an extracted vague phrase
         already_covered = any(
             start >= cs and end <= ce and cslot == slot for cs, ce, cslot in claimed_spans
         )

@@ -23,18 +23,22 @@ const STATUS_META = {
 
 export default function ReviewPane({
   slots,
+  conflicts = [],
   readiness,
   activeItemId,
+  activeConflictId,
   scrollTrigger,
   selectionOrigin,
   filter,
   showTechnicalDetails,
   onChangeFilter,
   onSelectItem,
+  onSelectConflict,
   onNextStep,
 }) {
   const [viewMode, setViewMode] = useState('status'); // 'status' | 'slots'
   const itemRefs = useRef(new Map());
+  const conflictRefs = useRef(new Map());
 
   const slotTitleById = useMemo(() => {
     const map = {};
@@ -55,15 +59,68 @@ export default function ReviewPane({
   }, [slots]);
 
   useEffect(() => {
-    if (!activeItemId || selectionOrigin !== 'left') return;
+    if (selectionOrigin !== 'left') return;
+    if (activeConflictId) {
+      const cNode = conflictRefs.current.get(activeConflictId);
+      if (cNode) cNode.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (!activeItemId) return;
     const node = itemRefs.current.get(activeItemId);
     if (node) {
       node.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [activeItemId, scrollTrigger, selectionOrigin]);
+  }, [activeItemId, activeConflictId, scrollTrigger, selectionOrigin]);
+
+  function renderConflictCard(conflict) {
+    const isActive = activeConflictId === conflict.id;
+    return (
+      <li
+        key={conflict.id}
+        ref={(el) => {
+          if (el) conflictRefs.current.set(conflict.id, el);
+          else conflictRefs.current.delete(conflict.id);
+        }}
+        className={`audit-item audit-item--conflict ${isActive ? 'is-active' : ''}`}
+      >
+        <button
+          type="button"
+          className="audit-item-trigger"
+          onClick={() => onSelectConflict && onSelectConflict(conflict.id, 'right')}
+        >
+          <div className="audit-item-top">
+            <span className="status-badge status-badge--conflict">
+              <span aria-hidden="true">⚡</span>
+              Conflict
+            </span>
+            <span className="slot-origin-chip">{slotTitleById[conflict.slot]}</span>
+            <span className="jump-hint">Highlight both quotes</span>
+          </div>
+          <p className="audit-item-summary">{conflict.title}</p>
+          <p className="conflict-explanation">{conflict.explanation}</p>
+          <div className="conflict-quotes-pair">
+            <div className="conflict-quote-box">
+              <span className="conflict-quote-origin">
+                {conflict.message_label_a || 'Quote A'}
+              </span>
+              <span className="audit-quote-pill">“{conflict.quote_a}”</span>
+            </div>
+            <span className="conflict-vs" aria-hidden="true">vs</span>
+            <div className="conflict-quote-box">
+              <span className="conflict-quote-origin">
+                {conflict.message_label_b || 'Quote B'}
+              </span>
+              <span className="audit-quote-pill">“{conflict.quote_b}”</span>
+            </div>
+          </div>
+        </button>
+      </li>
+    );
+  }
 
   function renderAuditItem(item, showSlotChip = false) {
     const meta = STATUS_META[item.status];
+    if (!meta) return null;
     const isQuoted = item.quote !== null && item.start !== null;
     const isActive = activeItemId === item.id;
 
@@ -87,6 +144,9 @@ export default function ReviewPane({
                 <span aria-hidden="true">{meta.icon}</span>
                 {meta.label}
               </span>
+              {item.source === 'client_reply' && (
+                <span className="provenance-chip provenance-chip--reply">From Reply</span>
+              )}
               {showSlotChip && (
                 <span className="slot-origin-chip">{slotTitleById[item.slot]}</span>
               )}
@@ -96,6 +156,9 @@ export default function ReviewPane({
             <p className="audit-item-summary">{item.summary}</p>
             <div className="audit-quote-row">
               <span className="audit-quote-pill">“{item.quote}”</span>
+              {item.message_label && (
+                <span className="audit-offsets">{item.message_label}</span>
+              )}
               {showTechnicalDetails && (
                 <span className="audit-offsets">
                   {item.match_type === 'fuzzy' ? 'fuzzy · ' : 'exact · '}
@@ -127,27 +190,44 @@ export default function ReviewPane({
   }
 
   const statusesToRender =
-    filter === 'all' ? ['confirmed', 'unclear', 'missing'] : [filter];
+    filter === 'all'
+      ? ['confirmed', 'unclear', 'missing']
+      : filter === 'conflict'
+        ? []
+        : [filter];
+
+  const showConflictsSection =
+    conflicts.length > 0 && (filter === 'all' || filter === 'conflict');
+
+  const filterTabs = [
+    {
+      id: 'all',
+      label: `All (${
+        readiness.confirmed_count +
+        readiness.unclear_count +
+        readiness.missing_count +
+        (readiness.conflict_count || 0)
+      })`,
+    },
+    ...(conflicts.length > 0
+      ? [{ id: 'conflict', label: `Conflicts (${conflicts.length})` }]
+      : []),
+    { id: 'confirmed', label: `Confirmed (${readiness.confirmed_count})` },
+    { id: 'unclear', label: `Unclear (${readiness.unclear_count})` },
+    { id: 'missing', label: `Missing (${readiness.missing_count})` },
+  ];
 
   return (
     <div className="tab-card">
       <div className="tab-card-toolbar">
         <div className="filter-pills" role="group" aria-label="Filter items by status">
-          {[
-            {
-              id: 'all',
-              label: `All (${
-                readiness.confirmed_count + readiness.unclear_count + readiness.missing_count
-              })`,
-            },
-            { id: 'confirmed', label: `Confirmed (${readiness.confirmed_count})` },
-            { id: 'unclear', label: `Unclear (${readiness.unclear_count})` },
-            { id: 'missing', label: `Missing (${readiness.missing_count})` },
-          ].map((tab) => (
+          {filterTabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
-              className={`filter-pill ${filter === tab.id ? 'is-selected' : ''}`}
+              className={`filter-pill ${
+                tab.id === 'conflict' ? 'filter-pill--conflict' : ''
+              } ${filter === tab.id ? 'is-selected' : ''}`}
               aria-pressed={filter === tab.id}
               onClick={() => onChangeFilter(tab.id)}
             >
@@ -177,6 +257,23 @@ export default function ReviewPane({
       </div>
 
       <div className="tab-scroll-area">
+        {showConflictsSection && (
+          <section className="group-section">
+            <header className="group-section-header">
+              <div>
+                <h3 className="group-section-title group-section-title--conflict">
+                  Contradictions &amp; Scope Conflicts
+                </h3>
+                <p className="group-section-helper">
+                  Conflicting claims found across the client’s messages — click to highlight both quotes.
+                </p>
+              </div>
+              <span className="mini-count mini-count--conflict">{conflicts.length}</span>
+            </header>
+            <ul className="slot-items">{conflicts.map((c) => renderConflictCard(c))}</ul>
+          </section>
+        )}
+
         {viewMode === 'status'
           ? statusesToRender.map((statusKey) => {
               const items = groupedByStatus[statusKey];
@@ -209,7 +306,8 @@ export default function ReviewPane({
                 </section>
               );
             })
-          : slots.map((slot) => {
+          : filter !== 'conflict' &&
+            slots.map((slot) => {
               const visibleItems =
                 filter === 'all'
                   ? slot.items
@@ -243,7 +341,7 @@ export default function ReviewPane({
 
       <div className="step-footer">
         <span className="step-footer-hint">
-          Step 1 of 3 · Everything above is verified against the client’s exact words.
+          Step 1 of 3 · Verified against exact client quotes &amp; cross-message conflict rules.
         </span>
         <button type="button" className="btn-primary btn-compact" onClick={onNextStep}>
           Next: Edit Draft Brief →

@@ -31,8 +31,9 @@ CRITICAL RULES:
   * deliverables_scope / confirmed / quote: "5-page"
   * features_specs / unclear / quote: "modern"
 - Every "quote" MUST be copied verbatim character-for-character from the client's message.
+- If the input is a multi-message thread or includes a client follow-up reply with conflicting/updated scope counts, deadlines, budgets, features, responsibilities, or revisions (e.g. "1-page" earlier and "5 pages" later, or "₹15,000" and "₹28,000"), emit BOTH claims separately with their exact quotes — NEVER merge or silently drop earlier claims, so backend conflict rules can compare them.
 - Do NOT emit "missing" items — backend code detects missing slots automatically.
-- Understand informal WhatsApp chat and mixed Hindi-English (Hinglish) naturally (e.g. "jaldi", "sasta", "dekh lenge", "bhej dunga").
+- Understand informal WhatsApp chat and mixed Hindi-English (Hinglish) naturally (e.g. "jaldi", "sasta", "tagda", "bindaas", "adjust kar lenge", "dekh lenge", "bhej dunga").
 """
 
 
