@@ -4,7 +4,7 @@
 
 Built by **Team StackUp** (Shruti Mishra — Solo Participant, TSEC Mumbai) for the **TryHackingMe Hackathon (Final Round — Top 50)**.
 
-- **Live Demo:** https://brief-ready-gules.vercel.app
+- **Live Demo:** https://trybriefready.vercel.app
 - **Backend API Health:** https://briefready-api-9i8e.onrender.com/api/health
 
 ## What BriefReady Does

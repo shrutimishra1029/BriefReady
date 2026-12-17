@@ -392,8 +392,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Generate BriefReady Round 3 Final Submission PDF.")
     parser.add_argument(
         "--live-url",
-        default="https://brief-ready-gules.vercel.app",
-        help="Final live working project URL (update after connecting custom .cv domain)",
+        default="https://trybriefready.vercel.app",
+        help="Final live working project URL",
     )
     parser.add_argument(
         "--repo-url",
