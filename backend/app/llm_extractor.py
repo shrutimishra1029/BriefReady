@@ -82,7 +82,7 @@ def _detect_provider() -> Optional[tuple[str, str, str]]:
     candidates: list[tuple[str, str, str]] = [
         ("gemini", os.getenv("GEMINI_API_KEY", "").strip(), os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").strip()),
         ("openai", os.getenv("OPENAI_API_KEY", "").strip(), os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()),
-        ("groq", os.getenv("GROQ_API_KEY", "").strip(), os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()),
+        ("groq", os.getenv("GROQ_API_KEY", "").strip(), os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()),
         ("openrouter", os.getenv("OPENROUTER_API_KEY", "").strip(), os.getenv("OPENROUTER_MODEL", "google/gemini-2.5-flash").strip()),
     ]
 

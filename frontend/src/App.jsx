@@ -189,7 +189,9 @@ export default function App() {
         const savedRaw = localStorage.getItem(STORAGE_KEY);
         if (savedRaw) {
           const saved = JSON.parse(savedRaw);
-          if (saved?.review && Array.isArray(saved.briefFields)) {
+          const isStaleOfflineWithoutEdits =
+            saved?.review?.mode === 'limited_offline' && !saved?.hasBriefEdits;
+          if (saved?.review && Array.isArray(saved.briefFields) && !isStaleOfflineWithoutEdits) {
             setMessage(saved.message || FALLBACK_SAMPLES[0].message);
             setSelectedProfile(saved.selectedProfile || 'auto');
             setTone(saved.tone || 'casual');

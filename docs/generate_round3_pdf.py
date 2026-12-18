@@ -199,8 +199,19 @@ def build_pdf(output_path: Path, live_url: str, repo_url: str) -> None:
     )
     story.append(Spacer(1, 4))
 
-    # SECTION 1: ALL 3 PROMISED ROUND 3 IMPROVEMENTS COMPLETED
-    story.append(Paragraph("1. Completed Round 3 Improvements (100% of Promised Scope)", h1_style))
+    # SECTION 1: COMPLETE LIST OF FEATURES & ALL 3 PROMISED ROUND 3 IMPROVEMENTS
+    story.append(Paragraph("1. Completed Round 3 Improvements &amp; Full Feature List", h1_style))
+    story.append(
+        Paragraph(
+            "<b>Core Platform (Rounds 1–2, completed &amp; hardened):</b> Paste input with 6+ sample requests &amp; lossless original text view; "
+            "7 fixed decision-slot audit (Confirmed / Unclear / Missing); 4 deterministic Python verification rules (Quote, Vague-word, Value, Blank); "
+            "inspectable 4-Rule Code Verification drawer with Force Offline toggle; code-computed readiness badge &amp; blockers; clickable bidirectional "
+            "split-screen highlighting; editable 7-field draft brief (gaps marked “To be confirmed”); interactive deliverables checklist; prioritised "
+            "client questions (&lt;=6) with one-click Copy buttons; responsive desktop/tablet/mobile UI; and production API security hardening "
+            "(per-IP rate limiting, strict CORS, CSP, payload caps).",
+            body_style,
+        )
+    )
 
     imp_rows = [
         [
@@ -290,9 +301,14 @@ def build_pdf(output_path: Path, live_url: str, repo_url: str) -> None:
             Paragraph("Native HTML `&lt;dialog&gt;` modal executes all 20 benchmark cases live against the production engine with category filters, runtime metrics, and zero-unquoted invariant checks.", cell_style),
         ],
         [
+            Paragraph("<b>Live AI + Offline Fallback</b>", cell_bold),
+            Paragraph("<i>llm_extractor.py</i>, <i>offline_extractor.py</i>", cell_style),
+            Paragraph("Production deployment runs live on <b>Groq (`openai/gpt-oss-120b`)</b> + all 4 deterministic code rules (`mode: ai_verified`), with server-side multi-provider support (Groq, Gemini, OpenAI, OpenRouter) and automatic Limited Offline fallback.", cell_style),
+        ],
+        [
             Paragraph("<b>Security Hardening</b>", cell_bold),
             Paragraph("<i>security.py</i>, <i>main.py</i>, <i>vercel.json</i>", cell_style),
-            Paragraph("Bounded-memory per-IP sliding-window rate limiter, 64 KB / 256 KB payload guards, strict CORS, CSP &amp; HSTS headers, `Cache-Control: no-store`, and header-based Gemini auth (`x-goog-api-key`).", cell_style),
+            Paragraph("Bounded-memory per-IP sliding-window rate limiter, 64 KB / 256 KB payload guards, strict CORS, CSP &amp; HSTS headers, `Cache-Control: no-store`, and server-side-only API keys (zero secrets in Git or frontend).", cell_style),
         ],
     ]
     story.append(styled_table(tech_rows, [usable_w * 0.21, usable_w * 0.27, usable_w * 0.52]))
@@ -354,8 +370,42 @@ def build_pdf(output_path: Path, live_url: str, repo_url: str) -> None:
     story.append(styled_table(test_rows, [usable_w * 0.23, usable_w * 0.11, usable_w * 0.53, usable_w * 0.13]))
     story.append(Spacer(1, 5))
 
-    # SECTION 5: TEAM CONTRIBUTIONS
-    contrib_heading = Paragraph("5. Team Member Contributions", h1_style)
+    # SECTION 5: PRODUCT ROADMAP & FUTURE DEVELOPMENT PLAN
+    story.append(Paragraph("5. Product Roadmap &amp; Future Development Plan", h1_style))
+    story.append(
+        Paragraph(
+            "BriefReady is already usable end-to-end as a zero-signup, privacy-first freelancer workbench. "
+            "The post-hackathon roadmap focuses on deeper workflow integration, team scale, and multi-language reach:",
+            body_style,
+        )
+    )
+    roadmap_rows = [
+        [
+            Paragraph("Phase", header_cell),
+            Paragraph("Planned Capabilities", header_cell),
+            Paragraph("User &amp; Business Impact", header_cell),
+        ],
+        [
+            Paragraph("<b>Phase 1 (Near-Term: 1–2 Months)</b>", cell_bold),
+            Paragraph("Chrome Extension for WhatsApp Web &amp; Gmail (1-click “Audit in BriefReady” directly inside client chats); shareable read-only Client Approval Links with timestamped digital sign-off; expanded Hinglish + Marathi/Tamil/Spanish vague-word packs.", cell_style),
+            Paragraph("Eliminates copy-pasting from WhatsApp/email and lets clients approve briefs with one click from their phone.", cell_style),
+        ],
+        [
+            Paragraph("<b>Phase 2 (Mid-Term: 3–6 Months)</b>", cell_bold),
+            Paragraph("Optional encrypted user accounts &amp; Project History Vault (keeping zero-signup guest mode available); custom agency audit profiles &amp; reusable question templates; automatic Scope-Change Delta alerts when mid-project messages exceed signed briefs.", cell_style),
+            Paragraph("Turns BriefReady from a pre-quote auditor into an end-to-end scope-creep shield for agencies and repeat clients.", cell_style),
+        ],
+        [
+            Paragraph("<b>Phase 3 (Scale: 6–12 Months)</b>", cell_bold),
+            Paragraph("Integrations with Notion, Linear, Trello, and Jira (1-click export of verified deliverables checklist into tasks); quote/effort estimation ranges anchored to confirmed scope; Redis-backed distributed rate limiting and team billing.", cell_style),
+            Paragraph("Connects verified client agreements directly into delivery tools and unlocks SaaS monetization for studios.", cell_style),
+        ],
+    ]
+    story.append(styled_table(roadmap_rows, [usable_w * 0.21, usable_w * 0.48, usable_w * 0.31]))
+    story.append(Spacer(1, 5))
+
+    # SECTION 6: TEAM CONTRIBUTIONS
+    contrib_heading = Paragraph("6. Team Member Contributions", h1_style)
     contrib_rows = [
         [
             Paragraph("Member", header_cell),

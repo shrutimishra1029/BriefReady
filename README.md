@@ -34,17 +34,19 @@ Freelancers receive messy, contradictory project requests over WhatsApp, Instagr
 
 ## Local Setup
 
-### 1. Backend (FastAPI)
+### 1. Clone & Start the Backend (FastAPI)
 
 ```bash
-cd backend
+git clone https://github.com/shrutimishra1029/BriefReady.git
+cd BriefReady/backend
 python -m venv .venv
 # Windows:
 .venv\Scripts\pip install -r requirements.txt
 # macOS/Linux:
 # .venv/bin/pip install -r requirements.txt
 
-# Optional: copy .env.example to .env and add GEMINI_API_KEY / OPENAI_API_KEY / GROQ_API_KEY
+# Optional: copy .env.example to .env and add GROQ_API_KEY (recommended, free tier: openai/gpt-oss-120b)
+# or GEMINI_API_KEY / OPENAI_API_KEY / OPENROUTER_API_KEY.
 # Without an API key, BriefReady runs in Limited Offline Mode automatically.
 
 .venv\Scripts\uvicorn app.main:app --reload --port 8000
@@ -57,7 +59,7 @@ cd backend
 .venv\Scripts\pytest -v
 ```
 
-### 3. Frontend (React + Vite)
+### 3. Start the Frontend (React + Vite)
 
 ```bash
 cd frontend
@@ -66,3 +68,9 @@ npm run dev
 ```
 
 Open `http://localhost:5173`. Vite proxies `/api/*` to `http://127.0.0.1:8000`.
+
+## Product Roadmap
+
+- **Near-Term:** Chrome Extension for WhatsApp Web & Gmail (1-click audit inside chats), shareable client approval links with timestamped sign-off, and expanded regional vague-word packs.
+- **Mid-Term:** Optional encrypted Project History Vault (preserving zero-signup guest mode), custom agency audit profiles, and mid-project scope-change delta alerts.
+- **Scale:** 1-click checklist sync to Notion/Linear/Trello/Jira, scope-anchored estimate helpers, and Redis-backed multi-worker infrastructure for studios.
