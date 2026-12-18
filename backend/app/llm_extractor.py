@@ -45,13 +45,20 @@ class ExtractionResult:
 
 
 def _parse_llm_json(raw_text: str) -> list[RawProposedItem]:
-    """Extract JSON payload safely even if wrapped in markdown fences."""
+    """Extract JSON payload safely even if wrapped in markdown fences or extra prose."""
     cleaned = raw_text.strip()
     fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", cleaned, re.IGNORECASE)
     if fence_match:
         cleaned = fence_match.group(1).strip()
 
-    data = json.loads(cleaned)
+    try:
+        data = json.loads(cleaned)
+    except json.JSONDecodeError:
+        obj_match = re.search(r"\{[\s\S]*\}", cleaned)
+        if not obj_match:
+            return []
+        data = json.loads(obj_match.group(0))
+
     raw_items = data.get("items", []) if isinstance(data, dict) else data
     if not isinstance(raw_items, list):
         return []
@@ -73,7 +80,7 @@ def _detect_provider() -> Optional[tuple[str, str, str]]:
     preferred = os.getenv("LLM_PROVIDER", "auto").strip().lower()
 
     candidates: list[tuple[str, str, str]] = [
-        ("gemini", os.getenv("GEMINI_API_KEY", "").strip(), os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()),
+        ("gemini", os.getenv("GEMINI_API_KEY", "").strip(), os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").strip()),
         ("openai", os.getenv("OPENAI_API_KEY", "").strip(), os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()),
         ("groq", os.getenv("GROQ_API_KEY", "").strip(), os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()),
         ("openrouter", os.getenv("OPENROUTER_API_KEY", "").strip(), os.getenv("OPENROUTER_MODEL", "google/gemini-2.5-flash").strip()),
@@ -96,6 +103,25 @@ def get_configured_provider_name() -> Optional[str]:
     return f"{detected[0]}:{detected[2]}" if detected else None
 
 
+def _extract_gemini_text(data: dict) -> str:
+    """Extract text content from either Gemini Interactions API or generateContent responses."""
+    outputs = data.get("outputs")
+    if isinstance(outputs, list):
+        texts = [
+            o["text"]
+            for o in outputs
+            if isinstance(o, dict) and isinstance(o.get("text"), str) and o.get("type", "text") == "text"
+        ]
+        if texts:
+            return "\n".join(texts)
+    candidates = data.get("candidates")
+    if isinstance(candidates, list) and candidates:
+        parts = candidates[0].get("content", {}).get("parts", [])
+        if parts and isinstance(parts[0], dict) and isinstance(parts[0].get("text"), str):
+            return parts[0]["text"]
+    raise KeyError("No text output in Gemini response")
+
+
 async def _call_gemini(api_key: str, model: str, message: str) -> str:
     if not re.fullmatch(r"[A-Za-z0-9._-]+", model):
         raise ValueError("Invalid Gemini model identifier")
@@ -103,33 +129,48 @@ async def _call_gemini(api_key: str, model: str, message: str) -> str:
         "x-goog-api-key": api_key,
         "Content-Type": "application/json",
     }
-    payload = {
-        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-        "contents": [{"role": "user", "parts": [{"text": f"Client message:\n{message}"}]}],
-        "generationConfig": {
-            "temperature": 0.1,
-            "responseMimeType": "application/json",
-        },
-    }
-    is_vertex_express_key = api_key.startswith("AQ.")
-    fallback_models = list(dict.fromkeys([model, "gemini-2.5-flash", "gemini-2.5-flash-lite"]))
+    prompt_input = f"{SYSTEM_PROMPT}\n\nReturn ONLY raw JSON.\n\nClient message:\n{message}"
+    fallback_models = list(dict.fromkeys([model, "gemini-4-hydrogen", "gemini-2.5-flash"]))
     last_exc: Exception | None = None
+
     async with httpx.AsyncClient(timeout=25.0) as client:
+        # 1. Gemini Interactions API (supported by Google AI Studio AQ. and AIza keys)
         for candidate_model in fallback_models:
-            if is_vertex_express_key:
-                url = f"https://aiplatform.googleapis.com/v1/publishers/google/models/{candidate_model}:generateContent"
-            else:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{candidate_model}:generateContent"
             try:
-                resp = await client.post(url, headers=headers, json=payload)
+                resp = await client.post(
+                    "https://generativelanguage.googleapis.com/v1beta/interactions",
+                    headers=headers,
+                    json={"model": candidate_model, "input": prompt_input},
+                )
                 resp.raise_for_status()
-                data = resp.json()
-                return data["candidates"][0]["content"]["parts"][0]["text"]
+                return _extract_gemini_text(resp.json())
             except httpx.HTTPStatusError as exc:
                 last_exc = exc
-                if exc.response is not None and exc.response.status_code in (404, 429, 503):
+                if exc.response is not None and exc.response.status_code in (400, 404, 429, 503):
                     continue
                 raise
+
+        # 2. Classic generateContent fallback for legacy AIza keys / models
+        legacy_payload = {
+            "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+            "contents": [{"role": "user", "parts": [{"text": f"Client message:\n{message}"}]}],
+            "generationConfig": {
+                "temperature": 0.1,
+                "responseMimeType": "application/json",
+            },
+        }
+        for candidate_model in fallback_models:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{candidate_model}:generateContent"
+            try:
+                resp = await client.post(url, headers=headers, json=legacy_payload)
+                resp.raise_for_status()
+                return _extract_gemini_text(resp.json())
+            except httpx.HTTPStatusError as exc:
+                last_exc = exc
+                if exc.response is not None and exc.response.status_code in (400, 404, 429, 503):
+                    continue
+                raise
+
     if last_exc is not None:
         raise last_exc
     raise RuntimeError("No Gemini model candidates available")

@@ -124,7 +124,7 @@ def test_gemini_uses_header_not_query_param(monkeypatch):
             return None
 
         def json(self) -> dict[str, object]:
-            return {"candidates": [{"content": {"parts": [{"text": '{"items": []}'}]}}]}
+            return {"outputs": [{"type": "text", "text": '{"items": []}'}]}
 
     class DummyClient:
         def __init__(self, *args, **kwargs) -> None:
@@ -140,22 +140,18 @@ def test_gemini_uses_header_not_query_param(monkeypatch):
             captured["url"] = url
             captured["headers"] = kwargs.get("headers", {})
             captured["params"] = kwargs.get("params")
+            captured["json"] = kwargs.get("json", {})
             return DummyResponse()
 
     monkeypatch.setattr(llm_extractor.httpx, "AsyncClient", DummyClient)
 
-    result = asyncio.run(llm_extractor._call_gemini("secret-test-key", "gemini-2.5-flash", "Need a logo"))
+    result = asyncio.run(llm_extractor._call_gemini("AQ.Ab8RN6TestKey", "gemini-4-hydrogen", "Need a logo"))
     assert result == '{"items": []}'
     assert captured["params"] is None
-    assert captured["headers"]["x-goog-api-key"] == "secret-test-key"
-    assert "generativelanguage.googleapis.com" in str(captured["url"])
-    assert "secret-test-key" not in str(captured["url"])
-
-    # AQ.-prefixed Google AI Studio / Vertex Express keys route to aiplatform.googleapis.com
-    result_aq = asyncio.run(llm_extractor._call_gemini("AQ.Ab8RN6TestKey", "gemini-2.5-flash", "Need a logo"))
-    assert result_aq == '{"items": []}'
-    assert "aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash" in str(captured["url"])
     assert captured["headers"]["x-goog-api-key"] == "AQ.Ab8RN6TestKey"
+    assert captured["url"] == "https://generativelanguage.googleapis.com/v1beta/interactions"
+    assert captured["json"]["model"] == "gemini-4-hydrogen"
+    assert "AQ.Ab8RN6TestKey" not in str(captured["url"])
 
     with pytest.raises(ValueError):
-        asyncio.run(llm_extractor._call_gemini("secret-test-key", "../evil", "Need a logo"))
+        asyncio.run(llm_extractor._call_gemini("AQ.Ab8RN6TestKey", "../evil", "Need a logo"))
