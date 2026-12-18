@@ -144,11 +144,18 @@ def test_gemini_uses_header_not_query_param(monkeypatch):
 
     monkeypatch.setattr(llm_extractor.httpx, "AsyncClient", DummyClient)
 
-    result = asyncio.run(llm_extractor._call_gemini("secret-test-key", "gemini-2.0-flash", "Need a logo"))
+    result = asyncio.run(llm_extractor._call_gemini("secret-test-key", "gemini-2.5-flash", "Need a logo"))
     assert result == '{"items": []}'
     assert captured["params"] is None
     assert captured["headers"]["x-goog-api-key"] == "secret-test-key"
+    assert "generativelanguage.googleapis.com" in str(captured["url"])
     assert "secret-test-key" not in str(captured["url"])
+
+    # AQ.-prefixed Google AI Studio / Vertex Express keys route to aiplatform.googleapis.com
+    result_aq = asyncio.run(llm_extractor._call_gemini("AQ.Ab8RN6TestKey", "gemini-2.5-flash", "Need a logo"))
+    assert result_aq == '{"items": []}'
+    assert "aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash" in str(captured["url"])
+    assert captured["headers"]["x-goog-api-key"] == "AQ.Ab8RN6TestKey"
 
     with pytest.raises(ValueError):
         asyncio.run(llm_extractor._call_gemini("secret-test-key", "../evil", "Need a logo"))

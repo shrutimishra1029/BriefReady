@@ -104,18 +104,22 @@ async def _call_gemini(api_key: str, model: str, message: str) -> str:
         "Content-Type": "application/json",
     }
     payload = {
-        "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": f"Client message:\n{message}"}]}],
         "generationConfig": {
             "temperature": 0.1,
             "responseMimeType": "application/json",
         },
     }
+    is_vertex_express_key = api_key.startswith("AQ.")
     fallback_models = list(dict.fromkeys([model, "gemini-2.5-flash", "gemini-2.5-flash-lite"]))
     last_exc: Exception | None = None
     async with httpx.AsyncClient(timeout=25.0) as client:
         for candidate_model in fallback_models:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{candidate_model}:generateContent"
+            if is_vertex_express_key:
+                url = f"https://aiplatform.googleapis.com/v1/publishers/google/models/{candidate_model}:generateContent"
+            else:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{candidate_model}:generateContent"
             try:
                 resp = await client.post(url, headers=headers, json=payload)
                 resp.raise_for_status()
@@ -174,6 +178,13 @@ async def extract_with_llm(message: str) -> ExtractionResult:
 
         proposals = _parse_llm_json(raw)
         return ExtractionResult(proposals=proposals, provider=label, error=None)
+    except httpx.HTTPStatusError as exc:  # pragma: no cover - upstream HTTP error fallback
+        code = exc.response.status_code if exc.response is not None else "unknown"
+        return ExtractionResult(
+            proposals=[],
+            provider=label,
+            error=f"AI service unavailable (HTTP {code}); switched to Limited Offline Mode.",
+        )
     except Exception as exc:  # pragma: no cover - network failure fallback
         return ExtractionResult(
             proposals=[],
